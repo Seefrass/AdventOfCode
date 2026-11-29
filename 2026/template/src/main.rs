@@ -1,25 +1,34 @@
 use std::{fs::File, io::Read};
 
-/// TODO:
-/// - documentation for type T alias
-/// - find a suitable name
-type T = (); // TODO: set correct type
+/// Problem specific data type T should be properly defined as a first step in
+/// solving any task.
+///
+/// Some common types from previous tasks are:
+/// 
+/// - Vec\<(i32, i32, ...)\> for independent single line calculations
+/// - Vec\<Vec\<char\>\> for 2 dimensional maps
+/// - Vec\<SomeStruct\> for more complex logic
+///
+type T = (); // TODO: find suitable type
 
-/// TODO: documentation...
+/// Reads contents from a file and parses them into the problem specific data type T.
 fn parse_file(filename: &str) -> T {
     let mut file = File::open(filename).unwrap();
     let mut data = String::new();
 
     file.read_to_string(&mut data).unwrap();
 
-    let data = data.trim(); // remove trailing newline. Is this the best way to do this?
+    let data = data.trim_end(); // remove trailing newline. (editor specific problem)
 
+    /* ----- Actual problem starts here ----- */
+
+    let _ = data;
     todo!()
 }
 
 fn part_one(data : &mut T) -> u64 {
     let _ = data;
-    todo!() //TODO: message?
+    todo!()
 }
 
 fn part_two(data : &mut T) -> u64 {
