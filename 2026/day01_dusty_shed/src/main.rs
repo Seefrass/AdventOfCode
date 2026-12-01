@@ -4,7 +4,7 @@ use std::{collections::HashMap, fs::File, io::Read};
 /// solving any task.
 ///
 /// Some common types from previous tasks are:
-/// 
+///
 /// - Vec\<(i32, i32, ...)\> for independent single line calculations
 /// - Vec\<Vec\<char\>\> for 2 dimensional maps
 /// - Vec\<SomeStruct\> for more complex logic
@@ -22,38 +22,47 @@ fn parse_file(filename: &str) -> T {
 
     /* ----- Actual problem starts here ----- */
 
-    data.split("\n").map(|s|s.parse::<u64>().unwrap()).collect()
+    data.split("\n")
+        .map(|s| s.parse::<u64>().unwrap())
+        .collect()
 }
 
-fn part_one(data : &mut T) -> u64 {
-    let mut id_map : HashMap<u64, u64> = HashMap::new();
-    data.iter().for_each(|id| {id_map.entry(*id).and_modify(|e| *e += 1).or_insert(1);});
-    let mut pairs : Vec<(&u64, &u64)> = id_map.iter().collect();
-    pairs.sort_by(|&(_, a), &(_, b)| (b).cmp(a));
-    *pairs[0].0 * *pairs[1].0 * *pairs[2].0
+fn sort_ids_by_frequency(data: &T) -> Vec<(u64, u64)> {
+    // count the number of occurences for every ID
+    let mut id_map: HashMap<u64, u64> = HashMap::new();
+    data.iter().for_each(|id| {
+        id_map.entry(*id).and_modify(|e| *e += 1).or_insert(1);
+    });
+
+    // sort IDs by occurences in descending order
+    let mut ids: Vec<(u64, u64)> = id_map.into_iter().collect();
+    ids.sort_by(|(_, a), (_, b)| b.cmp(&a));
+    ids
 }
 
-fn part_two(data : &mut T) -> u64 {
-    let mut id_map : HashMap<u64, u64> = HashMap::new();
-    data.iter().for_each(|id| {id_map.entry(*id).and_modify(|e| *e += 1).or_insert(1);});
-    let mut pairs : Vec<(&u64, &u64)> = id_map.iter().collect();
-    pairs.sort_by(|&(_, a), &(_, b)| a.cmp(b));
-    *pairs[0].0 * *pairs[1].0 * *pairs[2].0
+fn part_one(data: &T) -> u64 {
+    let ids = sort_ids_by_frequency(data);
+    assert!(ids.len() >= 3, "expected at least 3 unique IDs");
+    ids[0..3].iter().fold(1, |acc, (x, _)| acc * x)
+}
+
+fn part_two(data: &T) -> u64 {
+    let ids = sort_ids_by_frequency(data);
+    assert!(ids.len() >= 3, "expected at least 3 unique IDs");
+    ids[ids.len() - 3..].iter().fold(1, |acc, (x, _)| acc * x)
 }
 
 /* -------------------------------------------------------------------------- */
 
 fn main() {
     const FILENAME: &str = "input.txt";
-    let mut data = parse_file(FILENAME);
+    let data = parse_file(FILENAME);
 
-    // shared data for both parts goes here!
+    let result = part_one(&data);
+    println!("Product of the tree most common IDS:\t{}", result);
 
-    let result = part_one(&mut data.clone());
-    println!("result one: {}", result);
-
-    let result = part_two(&mut data);
-    println!("result two: {}", result);
+    let result = part_two(&data);
+    println!("Product of the tree least common IDS:\t{}", result);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -67,10 +76,15 @@ mod tests {
         const FILENAME: &str = "example.txt";
         const EXPECTED: u64 = 186276;
 
-        let mut data = parse_file(FILENAME);
-        let result = part_one(&mut data);
+        let data = parse_file(FILENAME);
+        let result = part_one(&data);
 
-        assert!(EXPECTED == result, "expected {} but got {}", EXPECTED, result);
+        assert!(
+            EXPECTED == result,
+            "expected {} but got {}",
+            EXPECTED,
+            result
+        );
     }
 
     #[test]
@@ -78,9 +92,14 @@ mod tests {
         const FILENAME: &str = "example.txt";
         const EXPECTED: u64 = 193050;
 
-        let mut data = parse_file(FILENAME);
-        let result = part_two(&mut data);
+        let data = parse_file(FILENAME);
+        let result = part_two(&data);
 
-        assert!(EXPECTED == result, "expected {} but got {}", EXPECTED, result);
+        assert!(
+            EXPECTED == result,
+            "expected {} but got {}",
+            EXPECTED,
+            result
+        );
     }
 }
