@@ -75,7 +75,7 @@ mod tests {
         const EXPECTED: u64 = 0; // TODO: transfer solution from problem stmt
 
         let mut data = parse_file(FILENAME);
-        let result = part_one(&mut data);
+        let result = part_two(&mut data);
 
         assert!(EXPECTED == result, "expected {} but got {}", EXPECTED, result);
     }
