@@ -25,31 +25,28 @@ fn parse_file(filename: &str) -> T {
     data.chars().collect()
 }
 
-fn waypoint_to_idx(w : char) -> isize {
-    "roygbv".find(w).unwrap() as isize
+fn waypoint_to_idx(w : char) -> usize {
+    "roygbv".find(w).unwrap()
 }
 
 fn part_one(data : &T) -> u64 {
     let mut cur = 'r';
-
-    data.iter().fold(0, |acc, w|{
+    data.iter().fold(0, move |acc, w|{
         let cur_idx = waypoint_to_idx(cur);
         let goal_idx = waypoint_to_idx(*w);
         if cur_idx < goal_idx {
             cur = *w;
-            // dbg!("incremented no wrap: {}", goal_idx - cur_idx);
             return acc + goal_idx - cur_idx;
         } else {
             cur = *w;
-            // dbg!("incremented wrap: {}", 6 + cur_idx - goal_idx);
             return acc + 6 - cur_idx + goal_idx; 
         }
     }) as u64
 }
 
-// note: a program that takes the robot furthest is sorted! just the way of ordering
-// it is currently unclear:
-// - first all reds, since we start with red: r*
+// NOTE: a program that takes the robot furthest is sorted! However the acutal
+// order of colors has to yet be determined:
+// - first all reds, since we start with red: r*...
 // - then all violets, since jump from red to violet is the furthest r*v*...
 // - continue in reverse order through roygbv using the same logic to end up at: r*v*b*g*y*o*
 fn part_two(data : &T) -> u64 {
