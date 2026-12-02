@@ -1,4 +1,4 @@
-use std::{collections::HashMap, fs::File, io::Read};
+use std::{collections::HashMap, fs::File, io::Read, time::Instant};
 
 /// Problem specific data type T should be properly defined as a first step in
 /// solving any task.
@@ -27,42 +27,67 @@ fn parse_file(filename: &str) -> T {
         .collect()
 }
 
-fn sort_ids_by_frequency(data: &T) -> Vec<(u64, u64)> {
-    // count the number of occurences for every ID
-    let mut id_map: HashMap<u64, u64> = HashMap::new();
-    data.iter().for_each(|id| {
-        id_map.entry(*id).and_modify(|e| *e += 1).or_insert(1);
-    });
-
-    // sort IDs by occurences in descending order
-    let mut ids: Vec<(u64, u64)> = id_map.into_iter().collect();
-    ids.sort_by(|(_, a), (_, b)| b.cmp(&a));
-    ids
+struct Solution {
+    // shared data between part one and two goes here.
+    sorted_ids: Vec<(u64, u64)>,
 }
 
-fn part_one(data: &T) -> u64 {
-    let ids = sort_ids_by_frequency(data);
-    assert!(ids.len() >= 3, "expected at least 3 unique IDs");
-    ids[0..3].iter().fold(1, |acc, (x, _)| acc * x)
-}
+impl Solution {
+    fn sort_ids_by_frequency(data: &T) -> Vec<(u64, u64)> {
+        // count the number of occurences for every ID
+        let mut id_map: HashMap<u64, u64> = HashMap::new();
+        data.iter().for_each(|id| {
+            id_map.entry(*id).and_modify(|e| *e += 1).or_insert(1);
+        });
 
-fn part_two(data: &T) -> u64 {
-    let ids = sort_ids_by_frequency(data);
-    assert!(ids.len() >= 3, "expected at least 3 unique IDs");
-    ids[ids.len() - 3..].iter().fold(1, |acc, (x, _)| acc * x)
+        // sort IDs by occurences in descending order
+        let mut ids: Vec<(u64, u64)> = id_map.into_iter().collect();
+        ids.sort_by(|(_, a), (_, b)| b.cmp(&a));
+        ids
+    }
+
+    /// create a new solution instance. If new shared data is added this method
+    /// needs to be modified as well.
+    fn new(filename: &str) -> Self {
+        let data = parse_file(filename);
+        let sorted_ids = Self::sort_ids_by_frequency(&data);
+        Solution { sorted_ids }
+    }
+
+    fn part_one(&self) -> u64 {
+        let ids = &self.sorted_ids;
+        assert!(ids.len() >= 3, "expected at least 3 unique IDs");
+        ids[0..3].iter().fold(1, |acc, (x, _)| acc * x)
+    }
+
+    fn part_two(&self) -> u64 {
+        let ids = &self.sorted_ids;
+        assert!(ids.len() >= 3, "expected at least 3 unique IDs");
+        ids[ids.len() - 3..].iter().fold(1, |acc, (x, _)| acc * x)
+    }
 }
 
 /* -------------------------------------------------------------------------- */
 
 fn main() {
     const FILENAME: &str = "input.txt";
-    let data = parse_file(FILENAME);
+    let sol = Solution::new(FILENAME);
 
-    let result = part_one(&data);
-    println!("Product of the tree most common IDS:\t{}", result);
+    let before = Instant::now();
+    let result = sol.part_one();
+    println!(
+        "Product of the three most common IDs:\t{}\tin {:?}",
+        result,
+        before.elapsed()
+    );
 
-    let result = part_two(&data);
-    println!("Product of the tree least common IDS:\t{}", result);
+    let before = Instant::now();
+    let result = sol.part_two();
+    println!(
+        "Product of the three least common IDs:\t{}\tin {:?}",
+        result,
+        before.elapsed()
+    );
 }
 
 /* -------------------------------------------------------------------------- */
@@ -76,8 +101,8 @@ mod tests {
         const FILENAME: &str = "example.txt";
         const EXPECTED: u64 = 186276;
 
-        let data = parse_file(FILENAME);
-        let result = part_one(&data);
+        let solution = Solution::new(FILENAME);
+        let result = solution.part_one();
 
         assert!(
             EXPECTED == result,
@@ -92,8 +117,8 @@ mod tests {
         const FILENAME: &str = "example.txt";
         const EXPECTED: u64 = 193050;
 
-        let data = parse_file(FILENAME);
-        let result = part_two(&data);
+        let solution = Solution::new(FILENAME);
+        let result = solution.part_two();
 
         assert!(
             EXPECTED == result,
