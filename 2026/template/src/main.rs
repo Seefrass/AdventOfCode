@@ -1,10 +1,10 @@
-use std::{fs::File, io::Read};
+use std::{fs::File, io::Read, time::Instant};
 
 /// Problem specific data type T should be properly defined as a first step in
 /// solving any task.
 ///
 /// Some common types from previous tasks are:
-/// 
+///
 /// - Vec\<(i32, i32, ...)\> for independent single line calculations
 /// - Vec\<Vec\<char\>\> for 2 dimensional maps
 /// - Vec\<SomeStruct\> for more complex logic
@@ -26,29 +26,43 @@ fn parse_file(filename: &str) -> T {
     todo!()
 }
 
-fn part_one(data : &mut T) -> u64 {
-    let _ = data;
-    todo!()
+struct Solution {
+    // shared data between part one and two goes here.
+    data: T,
 }
 
-fn part_two(data : &mut T) -> u64 {
-    let _ = data;
-    todo!()
+impl Solution {
+    /// create a new solution instance. If new shared data is added this method
+    /// needs to be modified as well.
+    fn new(filename: &str) -> Self {
+        let data = parse_file(filename);
+        Solution { data }
+    }
+
+    fn part_one(&self) -> u64 {
+        let _ = self.data;
+        todo!()
+    }
+
+    fn part_two(&self) -> u64 {
+        let _ = self.data;
+        todo!()
+    }
 }
 
 /* -------------------------------------------------------------------------- */
 
 fn main() {
     const FILENAME: &str = "input.txt";
-    let mut data = parse_file(FILENAME);
+    let sol = Solution::new(FILENAME);
 
-    // shared data for both parts goes here!
+    let before = Instant::now();
+    let result = sol.part_one();
+    println!("result one:\t{}\tin {:?}", result, before.elapsed());
 
-    let result = part_one(&mut data.clone());
-    println!("result one: {}", result);
-
-    let result = part_two(&mut data);
-    println!("result two: {}", result);
+    let before = Instant::now();
+    let result = sol.part_two();
+    println!("result two:\t{}\tin {:?}", result, before.elapsed());
 }
 
 /* -------------------------------------------------------------------------- */
@@ -62,10 +76,15 @@ mod tests {
         const FILENAME: &str = "example.txt";
         const EXPECTED: u64 = 0; // TODO: transfer solution from problem stmt
 
-        let mut data = parse_file(FILENAME);
-        let result = part_one(&mut data);
+        let solution = Solution::new(FILENAME);
+        let result = solution.part_one();
 
-        assert!(EXPECTED == result, "expected {} but got {}", EXPECTED, result);
+        assert!(
+            EXPECTED == result,
+            "expected {} but got {}",
+            EXPECTED,
+            result
+        );
     }
 
     #[test]
@@ -74,9 +93,14 @@ mod tests {
         const FILENAME: &str = "example.txt";
         const EXPECTED: u64 = 0; // TODO: transfer solution from problem stmt
 
-        let mut data = parse_file(FILENAME);
-        let result = part_two(&mut data);
+        let solution = Solution::new(FILENAME);
+        let result = solution.part_two();
 
-        assert!(EXPECTED == result, "expected {} but got {}", EXPECTED, result);
+        assert!(
+            EXPECTED == result,
+            "expected {} but got {}",
+            EXPECTED,
+            result
+        );
     }
 }
