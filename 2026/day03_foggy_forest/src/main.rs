@@ -28,7 +28,7 @@ fn parse_file(filename: &str) -> T {
         .for_each(|l| {
             for x in 0..l.len() {
                 if l.get(x..=x).unwrap() == "#" {
-                    result.insert((x as i32, y)); // TODO: how to do this properly?
+                    result.insert((x as i32, y));
                 } 
             };
             y +=1;
@@ -48,6 +48,14 @@ impl Solution {
     fn new(filename: &str) -> Self {
         let data = parse_file(filename);
         Solution { data }
+    }
+
+    /// since we know two corners of the square we can calculate the rest.
+    fn remaining_corners(c1 : &(i32, i32), c2 : &(i32, i32)) -> ((i32, i32), (i32, i32)) {
+        let diff = (c2.0 - c1.0, c2.1 - c1.1); // == c2 - c1
+        let c4 = (c1.0 - diff.1, c1.1 + diff.0); // ==
+        let c3 = (c4.0 + diff.0, c4.1 + diff.1); // == c4 + diff
+        (c3, c4)
     }
 
     /// A square is defined like this
@@ -71,50 +79,12 @@ impl Solution {
         result
     }
 
-    /// since we know two corners of the square we can calculate the rest.
-    fn remaining_corners(c1 : &(i32, i32), c2 : &(i32, i32)) -> ((i32, i32), (i32, i32)) {
-        let diff = (c2.0 - c1.0, c2.1 - c1.1); // == c2 - c1
-        let c4 = (c1.0 - diff.1, c1.1 + diff.0); // ==
-        let c3 = (c4.0 + diff.0, c4.1 + diff.1); // == c4 + diff
-        (c3, c4)
-    }
-
-    /// I have the following idea:
-    /// For every tree t1, check a square area to its right area for another tree
-    /// t2. using the difference in coordinates of t1 and t2 we can then check if
-    /// the required trees t3 and t4 exist.
-    /// 
-    /// .#???
-    /// ..??#
-    /// ..???
-    /// #....
-    /// ...#.
-    /// 
-    /// (?) marks the area that needs to be checked for t1 at (1, 0), it finds
-    /// t2 at (4, 1) and using the differences we check for:
-    /// > (t1.x - t2.y, ) = (1 - 0)
-    /// >
-    ///
-    /// we can optimize the search area even further depending on the position
-    /// of t1.
-    /// in +x direction (to the right) we always need to look min((size.x - 1) - t1.x, (size.y - 1) - t1.y)
-    /// in +y direction (down) we always need to look min((size.y - 1) - t1.y, t1.x)
-    /// in the example
-    /// >min(3, 4) = 3 in x direction 
-    /// >min(4, 1) = +1 in y direction
-    ///
-    /// .#???
-    /// ..??#
-    /// .....
-    /// #....
-    /// ...#.
-    ///
-    /// NOTE: 0 in x direction = search nothing
-    /// however +0 in y direction = still search x along x axis!
+    /// for part two consider more feasible corner points for c2 than just the rest of the row
+    /// this could theoretically be optimized even more
     fn part_two(&self) -> u64 {
         let mut result = 0;
         for c1 in self.data.iter() {
-            for c2 in self.data.iter().filter(|(x, y)| *x > c1.0 && *y >= c1.1) {
+            for c2 in self.data.iter().filter(|(x, y)| *x > c1.0 && *y >= c1.1 && *y <= c1.1 + c1.0) {
                 let (c3, c4) = Self::remaining_corners(c1, c2);
                 if self.data.contains(&c3) && self.data.contains(&c4) {
                     result += 1;
