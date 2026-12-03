@@ -1,4 +1,4 @@
-use std::{fs::File, io::Read, time::Instant};
+use std::{collections::HashSet, fs::File, io::Read, time::Instant};
 
 /// Problem specific data type T should be properly defined as a first step in
 /// solving any task.
@@ -9,7 +9,7 @@ use std::{fs::File, io::Read, time::Instant};
 /// - Vec\<Vec\<char\>\> for 2 dimensional maps
 /// - Vec\<SomeStruct\> for more complex logic
 ///
-type T = Vec<Vec<bool>>;
+type T = HashSet<(i32, i32)>;
 
 /// Reads contents from a file and parses them into the problem specific data type T.
 fn parse_file(filename: &str) -> T {
@@ -21,25 +21,25 @@ fn parse_file(filename: &str) -> T {
     let data = data.trim_end(); // remove trailing newline. (editor specific problem)
 
     /* ----- Actual problem starts here ----- */
+    let mut result = HashSet::new();
 
+    let mut y = 0;
     data.split("\n")
-        .map(|l| l.chars().map(|c| if c == '#' {true} else {false}).collect())
-        .collect()
-}
+        .for_each(|l| {
+            for x in 0..l.len() {
+                if l.get(x..=x).unwrap() == "#" {
+                    result.insert((x as i32, y)); // TODO: how to do this properly?
+                } 
+            };
+            y +=1;
+            });
 
-fn get_first_tree_idx(v: &Vec<bool>) -> Option<usize>{
-    v.iter().position(|&t| t)
-}
-
-/// gets the index of the next tree staring from idx
-fn get_next_tree_idx(v: &Vec<bool>, idx : usize) -> Option<usize>{
-    v.iter().enumerate().position(|(i, &t)| i >= idx && t)
+    result
 }
 
 struct Solution {
     // shared data between part one and two goes here.
     data: T,
-    size: usize
 }
 
 impl Solution {
@@ -47,30 +47,36 @@ impl Solution {
     /// needs to be modified as well.
     fn new(filename: &str) -> Self {
         let data = parse_file(filename);
-        let size = data.len();
-        Solution { data, size }
+        Solution { data }
     }
 
+    /// A square is defined like this
+    ///
+    /// c1 --- c2
+    /// |      |
+    /// |      |
+    /// c4 --- c3 
+    ///
+    /// where c1 is always the top-left corner i.e. argmin_y c(x, y) \in Corners
     fn part_one(&self) -> u64 {
         let mut result = 0;
-        for i in 0..self.size {
-            let mut start_t1 = 0;
-            while let Some(t1) = get_next_tree_idx(&self.data[i], start_t1) {
-                let mut start_t2 = t1 + 1;
-                while let Some(t2) = get_next_tree_idx(&self.data[i], start_t2) {
-                    let row = i + (t2 - t1); 
-                    if row < self.size {
-                        if self.data[row][t1] && self.data[row][t2] {
-                            result += 1;
-                            // dbg!("Square: t1:{}, t2:{}, t3:{}, t4:{}", (i, t1), (i, t2), (row, t1), (row, t2));
-                        }
-                    } 
-                    start_t2 = t2 + 1; 
-                };
-                start_t1 = t1 + 1;
-            }
+        for c1 in self.data.iter() {
+            for c2 in self.data.iter().filter(|(x, y)| *x > c1.0 && *y == c1.1) {
+                let (c3, c4) = Self::remaining_corners(c1, c2);
+                if self.data.contains(&c3) && self.data.contains(&c4) {
+                    result += 1;
+                }
+            } 
         }
         result
+    }
+
+    /// since we know two corners of the square we can calculate the rest.
+    fn remaining_corners(c1 : &(i32, i32), c2 : &(i32, i32)) -> ((i32, i32), (i32, i32)) {
+        let diff = (c2.0 - c1.0, c2.1 - c1.1); // == c2 - c1
+        let c4 = (c1.0 - diff.1, c1.1 + diff.0); // ==
+        let c3 = (c4.0 + diff.0, c4.1 + diff.1); // == c4 + diff
+        (c3, c4)
     }
 
     /// I have the following idea:
@@ -107,77 +113,14 @@ impl Solution {
     /// however +0 in y direction = still search x along x axis!
     fn part_two(&self) -> u64 {
         let mut result = 0;
-        for y in 0..self.size {
-            for x in 0..self.size {
-                if self.data[y][x] {
-                    let t1 = (x, y); // we found our first tree
-                    for t2 in Self::find_suitable_t2s(&self, t1) {
-                        let Some(t3) = self.calculate_t3(t1, t2) else {
-                            continue;
-                        };
-                        let Some(t4) = self.calculate_t4(t1, t2) else {
-                            continue;
-                        };
-                        if self.data[t3.1][t3.0] && self.data[t4.1][t4.0] {
-                            result += 1;
-                        }
-                        // println!("found square: {:?}, {:?}, {:?}, {:?}", t1, t2, t3, t4);
-                    }
-                }                
-            }
+        for c1 in self.data.iter() {
+            for c2 in self.data.iter().filter(|(x, y)| *x > c1.0 && *y >= c1.1) {
+                let (c3, c4) = Self::remaining_corners(c1, c2);
+                if self.data.contains(&c3) && self.data.contains(&c4) {
+                    result += 1;
+                }
+            } 
         }
-        result
-    }
-
-    fn calculate_t3(&self, t1 : (usize, usize), t2 : (usize, usize)) -> Option<(usize, usize)>{
-        let x_diff = t2.0 - t1.0;
-        let y_diff = t2.1 - t1.1;
-
-        if t2.0 < y_diff {
-            return None;
-        }
-        let x = t2.0 - y_diff;
-
-        let y = t2.1 + x_diff;
-        if y >= self.size {
-            return None;
-        }
-        
-        Some((x, y))
-    }
-
-    fn calculate_t4(&self, t1 : (usize, usize), t2 : (usize, usize)) -> Option<(usize, usize)>{
-        let x_diff = t2.0 - t1.0;
-        let y_diff = t2.1 - t1.1;
-
-        if t1.0 < y_diff {
-            return None;
-        }
-        let x = t1.0 - y_diff;
-
-        let y = t1.1 + x_diff;
-        if y >= self.size {
-            return None;
-        }
-        
-        Some((x, y))
-    }
-
-    fn find_suitable_t2s(&self, t1 : (usize, usize)) -> Vec<(usize, usize)> {
-        let mut result = Vec::new();
-
-        // =(t1.1 + std::cmp::min((self.size - 1) - t1.1, t1.0)) 
-        // t1.0+1..std::cmp::min((self.size - 1) - t1.0, (self.size - 1) - t1.1) 
-        for y in t1.1..self.size{
-           for x in t1.0+1..self.size{
-               if y < self.size && x < self.size {
-                   if self.data[y][x] {
-                       result.push((x, y));
-                   }   
-               }
-           }
-        }
-        
         result
     }
 }
