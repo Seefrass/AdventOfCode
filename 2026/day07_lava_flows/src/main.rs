@@ -1,4 +1,11 @@
-use std::{collections::HashMap, fs::File, io::Read, time::Instant};
+use std::{
+    collections::{HashMap, HashSet},
+    fs::File,
+    io::Read,
+    time::Instant,
+};
+
+use microlp::{ComparisonOp, OptimizationDirection, Problem, Variable};
 
 /// Problem specific data type T should be properly defined as a first step in
 /// solving any task.
@@ -9,14 +16,7 @@ use std::{collections::HashMap, fs::File, io::Read, time::Instant};
 /// - Vec\<Vec\<char\>\> for 2 dimensional maps
 /// - Vec\<SomeStruct\> for more complex logic
 ///
-type T = HashMap<String, LocationType>; // TODO: find suitable type
-
-#[derive(Clone)]
-enum LocationType {
-    At(i64, i64),
-    From(String, (i64, i64)),
-    Between(String, String),
-}
+type T = Vec<String>;
 
 /// Reads contents from a file and parses them into the problem specific data type T.
 fn parse_file(filename: &str) -> T {
@@ -28,32 +28,11 @@ fn parse_file(filename: &str) -> T {
     let data = data.trim_end(); // remove trailing newline. (editor specific problem)
 
     /* ----- Actual problem starts here ----- */
-
-    data.split("\n").map(|s| {
-        let (label, rest) = s.split_once(" ").unwrap();
-        let label = label.to_string();
-        let ltype = if rest.contains("at") {
-            let (x, y) = rest.split(" ").skip(2).next().unwrap().split_once(",").unwrap();
-            LocationType::At(x.parse::<i64>().unwrap(), y.parse::<i64>().unwrap())
-        } else if rest.contains("from") {
-            let contents : Vec<_> = rest.split(" ").collect();
-            let other = contents[3].to_string();
-            let (x, y) = contents[1].split_once(",").unwrap();
-            LocationType::From(other, (x.parse().unwrap(), y.parse().unwrap()))
-        } else if rest.contains("between") {
-            let contents : Vec<_> = rest.split(" ").collect();
-            LocationType::Between(contents[2].to_string(), contents[4].to_string())
-        } else {
-            panic!("invalid line in input!");
-        };
-        (label, ltype)
-    }).collect()
+    data.split("\n").map(|s| s.to_string()).collect()
 }
 
 struct Solution {
-    // shared data between part one and two goes here.
     data: T,
-    lcache : HashMap<String, (i64, i64)>
 }
 
 impl Solution {
@@ -61,44 +40,170 @@ impl Solution {
     /// needs to be modified as well.
     fn new(filename: &str) -> Self {
         let data = parse_file(filename);
-        let lcache = HashMap::new();
-        Solution { data, lcache }
+
+        Solution { data }
     }
 
-    fn find(&mut self, s : &str) -> (i64, i64) {
-        // location is already in cache.
-        if let Some(res) = self.lcache.get(s) {
-            return *res;
-        }
-        dbg!(s);
-        match self.data.clone().get(s).unwrap() {
-            LocationType::At(x, y) => {
-                self.lcache.insert(s.to_string(), (*x, *y));
-                (*x, *y)
-            },
-            LocationType::From(other, (dx, dy)) => {
-                let (x, y) = self.find(&other);
-                let res = (x + dx, y + dy);
-                self.lcache.insert(s.to_string(), res);
-                res
-            },
-            LocationType::Between(other, another) => {
-                let p1 = self.find(&other);
-                let p2 = self.find(&another);    
-                let res = ((p1.0 + p2.0) / 2, (p1.1 + p2.1) / 2);
-                self.lcache.insert(s.to_string(), res);
-                res
+    fn get_connected_vars(graph: HashMap<String, Vec<String>>, start: &str) -> HashSet<String> {
+        let mut result = HashSet::new();
+        let mut todo = vec![start];
+        while !todo.is_empty() {
+            let e = todo.pop().unwrap();
+            for var in graph.get(e).unwrap().iter() {
+                if result.contains(var) {
+                    continue;
+                }
+                result.insert(var.to_string());
+                todo.push(var);
             }
         }
+        result
     }
 
-    fn part_one(&mut self) -> (i64, i64) {
-        self.find("SHOVEL")   
+    fn get_required_vars(&self, s: &str) -> HashSet<String> {
+        let mut var_graph: HashMap<String, Vec<String>> = HashMap::new();
+
+        self.data.iter().for_each(|s| {
+            let (v, rest) = s.split_once(" ").unwrap();
+            var_graph.entry(v.to_string()).or_insert(Vec::new());
+            if rest.contains("at") {
+            } else if rest.contains("from") {
+                let rest: Vec<_> = rest.split(" ").collect();
+                let other = rest[3];
+                var_graph
+                    .entry(v.to_string())
+                    .and_modify(|n| n.push(other.to_string()))
+                    .or_insert(vec![other.to_string()]);
+                var_graph
+                    .entry(other.to_string())
+                    .and_modify(|n| n.push(v.to_string()))
+                    .or_insert(vec![v.to_string()]);
+            } else if rest.contains("between") {
+                let rest: Vec<_> = rest.split(" ").collect();
+                let other = rest[2];
+                let another = rest[4];
+                var_graph
+                    .entry(v.to_string())
+                    .and_modify(|n| {
+                        n.push(other.to_string());
+                        n.push(another.to_string());
+                    })
+                    .or_insert(vec![other.to_string(), another.to_string()]);
+                var_graph
+                    .entry(other.to_string())
+                    .and_modify(|n| {
+                        n.push(v.to_string());
+                        n.push(another.to_string());
+                    })
+                    .or_insert(vec![v.to_string(), another.to_string()]);
+                var_graph
+                    .entry(another.to_string())
+                    .and_modify(|n| {
+                        n.push(other.to_string());
+                        n.push(v.to_string());
+                    })
+                    .or_insert(vec![other.to_string(), v.to_string()]);
+            }
+        });
+
+        Self::get_connected_vars(var_graph, s)
+    }
+
+    fn solve_for(&self, s: &str) -> (i64, i64) {
+        let mut problem = Problem::new(OptimizationDirection::Minimize); // direction should not matter, there is only one solution
+
+        let required_vars: HashSet<String> = self.get_required_vars(s);
+
+        // dbg!(&required_vars);
+
+        let vars: HashMap<String, (Variable, Variable)> = required_vars
+            .clone()
+            .into_iter()
+            .map(|s| {
+                let x = problem.add_var(1.0, (-1000000.0 as f64, i32::MAX as f64));
+                let y = problem.add_var(1.0, (-1000000.0 as f64, i32::MAX as f64));
+                (s, (x, y))
+            })
+            .collect();
+
+        // dbg!(&vars);
+        assert_eq!(required_vars.len(), vars.len());
+
+        self.data.iter().for_each(|s| {
+            let (v, rest) = s.split_once(" ").unwrap();
+            if !required_vars.contains(v) {
+                return;
+            }
+            if rest.contains("at") {
+                let rest: Vec<_> = rest.split(" ").collect();
+                let (x, y) = rest[2].split_once(",").unwrap();
+                problem.add_constraint(
+                    &[(vars.get(v).unwrap().0, 1.0)],
+                    ComparisonOp::Eq,
+                    x.parse::<i32>().unwrap() as f64,
+                );
+                problem.add_constraint(
+                    &[(vars.get(v).unwrap().1, 1.0)],
+                    ComparisonOp::Eq,
+                    y.parse::<i32>().unwrap() as f64,
+                );
+            } else if rest.contains("from") {
+                let rest: Vec<_> = rest.split(" ").collect();
+                let other = rest[3];
+                let (dx, dy) = rest[1].split_once(",").unwrap();
+                problem.add_constraint(
+                    &[
+                        (vars.get(other).unwrap().0, -1.0),
+                        (vars.get(v).unwrap().0, 1.0),
+                    ],
+                    ComparisonOp::Eq,
+                    dx.parse::<i32>().unwrap() as f64,
+                );
+                problem.add_constraint(
+                    &[
+                        (vars.get(other).unwrap().1, -1.0),
+                        (vars.get(v).unwrap().1, 1.0),
+                    ],
+                    ComparisonOp::Eq,
+                    dy.parse::<i32>().unwrap() as f64,
+                );
+            } else if rest.contains("between") {
+                let rest: Vec<_> = rest.split(" ").collect();
+                let other = rest[2];
+                let another = rest[4];
+                problem.add_constraint(
+                    &[
+                        (vars.get(other).unwrap().0, 0.5),
+                        (vars.get(another).unwrap().0, 0.5),
+                        (vars.get(v).unwrap().0, -1.0),
+                    ],
+                    ComparisonOp::Eq,
+                    0.0,
+                );
+                problem.add_constraint(
+                    &[
+                        (vars.get(other).unwrap().1, 0.5),
+                        (vars.get(another).unwrap().1, 0.5),
+                        (vars.get(v).unwrap().1, -1.0),
+                    ],
+                    ComparisonOp::Eq,
+                    0.0,
+                );
+            }
+        });
+
+        let solution = problem.solve().unwrap().into_solution().unwrap();
+        let x = solution.var_value(vars.get(s).unwrap().0);
+        let y = solution.var_value(vars.get(s).unwrap().1);
+        (x as i64, y as i64)
+    }
+
+    fn part_one(&self) -> (i64, i64) {
+        self.solve_for("SHOVEL")
     }
 
     fn part_two(&mut self) -> (i64, i64) {
-        // MSMWW is -14,-68 from X
-        self.find("MSMWW")
+        self.solve_for("X")
     }
 }
 
@@ -126,9 +231,25 @@ mod tests {
     #[test]
     fn test_example_part_one() {
         const FILENAME: &str = "example.txt";
-        const EXPECTED: (i64, i64) = (10185,13797);
+        const EXPECTED: (i64, i64) = (10185, 13797);
 
-        let mut solution = Solution::new(FILENAME);
+        let solution = Solution::new(FILENAME);
+        let result = solution.part_one();
+
+        assert!(
+            EXPECTED == result,
+            "expected {:?} but got {:?}",
+            EXPECTED,
+            result
+        );
+    }
+
+    #[test]
+    fn test_example1_part_one() {
+        const FILENAME: &str = "example1.txt";
+        const EXPECTED: (i64, i64) = (3, 3);
+
+        let solution = Solution::new(FILENAME);
         let result = solution.part_one();
 
         assert!(
