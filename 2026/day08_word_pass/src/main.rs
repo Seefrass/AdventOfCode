@@ -83,13 +83,60 @@ impl Solution {
         unreachable!()
     }
 
+    // returns the value of the unfolded seed at index idx, starting at 0!
+    fn seed_at(&self, idx: usize) -> char {
+        // 1) figure out at which step n the variable is appended to the password
+        //    NOTE: step n=0 means the idx is in the original seed!
+
+        // length of password after n steps:
+        //
+        // seed.len() + 1 + 2 + ... + n
+        //  == seed.len() + (n * (n + 1))/2        (gauss)
+        //
+        // solve the following equation for the minimum integer n to get the minimum
+        // required steps such that idx is contained in the unfolded seed
+        // NOTE: idx+1 because idx starts at 0, so we need at least idx+1 characters
+        //
+        // (idx + 1) >= seed.len() + (n * (n + 1))/2
+        //
+        // instead of solving the equation we use a while loop since i am not good
+        // enough to find a numerical equation.
+        let mut n = 0;
+        let mut pw_len = self.seed.len();
+
+        while pw_len < (idx + 1) {
+            n += 1;
+            pw_len = self.seed.len() + (n * (n + 1)) / 2;
+        }
+
+        if n == 0 {
+            return self.seed.chars().nth(idx).unwrap().into();
+        }
+
+        // 2) figure out the local index n_idx of step n in which our character is in
+        //
+        // at step (n-1) the password had length pw_len - n
+
+        let n_idx = idx - (pw_len - n);
+
+        // since some step n=!0 produced our character we have to recursively find
+        // the character from which we copied it in some previous step n'
+
+        self.seed_at((n - 1) + ((n - 1) - n_idx))
+    }
+
     fn part_one(&self) -> String {
-        self.generate_pw(self.start)
+        // -1 because start counts #characters and therefore begins with 1 not 0.
+        ((self.start - 1)..(self.start - 1) + self.length)
+            .map(|idx| self.seed_at(idx))
+            .collect()
     }
 
     fn part_two(&self) -> String {
-        self.generate_pw(self.start + 100_000_000_000_000)
-        // String::new()
+        let offset = 100_000_000_000_000;
+        ((self.start + offset - 1)..(self.start + offset - 1) + self.length)
+            .map(|idx| self.seed_at(idx))
+            .collect()
     }
 }
 
@@ -131,7 +178,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "crashes my pc"]
     fn test_example_part_two() {
         const FILENAME: &str = "example.txt";
         const EXPECTED: &str = "edebcaac"; // TODO: transfer solution from problem stmt
