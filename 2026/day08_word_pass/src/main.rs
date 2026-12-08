@@ -49,44 +49,11 @@ impl Solution {
         }
     }
 
-    // at step n PW has the length of seed.len() + \sum_1^n == seed.len() + n(n + 1)/2
-    // for a password of length 100000000000000 we therefore need
-    // n ~ 1.4 * 10^7 or about 14_000_000 steps!
-    // using the same formula, we calculate that the reverse of the first n ~ 5291 steps
-    // will be reused, if we want to actually store this we need at least 14MB of memory!
-    fn generate_pw(&self, offset: usize) -> String {
-        let mut pw = String::from(&self.seed);
-        let mut pw_len = self.seed.len();
-
-        for n in 1.. {
-            if n % 100_000 == 0 {
-                println!("Completed {} iterations!", n);
-            }
-
-            if pw_len + n >= offset + self.length {
-                // PROBLEM PW is between the last two inserts!
-                let append: String = pw[0..n].chars().rev().collect();
-                // panics for part two :(
-                return append[offset - pw_len - 1..offset - pw_len - 1 + self.length].to_string();
-            }
-
-            if n < 5500 {
-                let append: String = pw[0..n].chars().rev().collect();
-                pw.push_str(&append);
-            }
-
-            pw_len += n;
-            pw.remove(0); // first character is no longer needed
-                          // dbg!(&pw);
-                          // dbg!(&li);
-        }
-        unreachable!()
-    }
-
     // returns the value of the unfolded seed at index idx, starting at 0!
     fn seed_at(&self, idx: usize) -> char {
         // 1) figure out at which step n the variable is appended to the password
-        //    NOTE: step n=0 means the idx is in the original seed!
+        // NOTE:
+        // - step n=0 means the idx is in the original seed!
 
         // length of password after n steps:
         //
@@ -95,12 +62,13 @@ impl Solution {
         //
         // solve the following equation for the minimum integer n to get the minimum
         // required steps such that idx is contained in the unfolded seed
-        // NOTE: idx+1 because idx starts at 0, so we need at least idx+1 characters
+        // NOTE:
+        // - idx+1 because idx starts at 0, so we need at least idx+1 characters
         //
         // (idx + 1) >= seed.len() + (n * (n + 1))/2
         //
         // instead of solving the equation we use a while loop since i am not good
-        // enough to find a numerical equation.
+        // enough to find a numerical solution to the equation.
         let mut n = 0;
         let mut pw_len = self.seed.len();
 
@@ -113,20 +81,25 @@ impl Solution {
             return self.seed.chars().nth(idx).unwrap().into();
         }
 
-        // 2) figure out the local index n_idx of step n in which our character is in
-        //
-        // at step (n-1) the password had length pw_len - n
-
+        // 2) figure out the local index n_idx of step n in which our character
+        // is in.
+        // NOTE:
+        // - at step (n-1) the password had length pw_len - n
         let n_idx = idx - (pw_len - n);
 
-        // since some step n=!0 produced our character we have to recursively find
-        // the character from which we copied it in some previous step n'
-
+        // 3) since some step n=!0 produced our character we have to recursively
+        // find the character from which we copied it in the current step.
+        // NOTE:
+        // - we start searching at idx (n-1) since step n always copies n chars
+        // starting at index n, (-1 because idx is one different from position)
+        // - ((n-1) - n_idx) flips the local index which is required, since
+        //   when appending a password we flip it.
         self.seed_at((n - 1) + ((n - 1) - n_idx))
     }
 
     fn part_one(&self) -> String {
-        // -1 because start counts #characters and therefore begins with 1 not 0.
+        // start-1 because start counts #characters and therefore begins with 1
+        // not 0.
         ((self.start - 1)..(self.start - 1) + self.length)
             .map(|idx| self.seed_at(idx))
             .collect()
